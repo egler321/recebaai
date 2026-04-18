@@ -1,9 +1,11 @@
 # SDD — Plataforma de Receita Automatizada (MEI/PME)
 
-**Versão:** 1.0  
-**Data:** 2026-04-18  
+**Versão:** 1.1  
+**Data:** 2026-04-18 (atualizado em 2026-04-19 — integração fiscal)  
 **Companion:** `docs/PRD-plataforma-receita-automatizada.md`  
 **Ambiente de referência:** custo inicial baixo, **pronto para escala**, stack **Vercel + Supabase** (+ serviços gerenciados).
+
+**Aviso:** integração com **SEFAZ**, **prefeituras** e **Sistema Nacional da NFS-e** envolve contratos, **certificados digitais** e leitura contínua de manuais oficiais. Esta seção descreve **padrões de arquitetura**; cada ambiente (UF/município) exige **homologação específica**.
 
 ---
 
@@ -42,6 +44,10 @@ flowchart LR
     Q[Queue Worker]
   end
 
+  subgraph fiscal [Fiscal]
+    FP[FiscalProvider API]
+  end
+
   WA <--> WH_M
   WH_M --> API
   WH_P --> API
@@ -52,7 +58,11 @@ flowchart LR
   Q --> PG
   Q --> META[Meta Cloud API]
   Q --> PSP[PSP Pix API]
+  Q --> FP
+  FP --> SEFAZ[SEFAZ / ADN NFS-e]
 ```
+
+
 
 ---
 
@@ -60,28 +70,57 @@ flowchart LR
 
 ### 2.1 Camada web e API
 
-| Camada | Tecnologia | Justificativa |
-|--------|------------|---------------|
-| Frontend | **Next.js (App Router) + React + TypeScript** | SSR/ISR, ecossistema maduro, deploy nativo na Vercel. |
-| Hospedagem | **Vercel** | escala automática de edge, previews por PR, Analytics. |
-| Validação | **Zod** | contratos de entrada/saída compartilhados. |
-| UI | **Tailwind + componentes** (ex.: shadcn/ui) | produtividade e consistência. |
+
+| Camada     | Tecnologia                                    | Justificativa                                          |
+| ---------- | --------------------------------------------- | ------------------------------------------------------ |
+| Frontend   | **Next.js (App Router) + React + TypeScript** | SSR/ISR, ecossistema maduro, deploy nativo na Vercel.  |
+| Hospedagem | **Vercel**                                    | escala automática de edge, previews por PR, Analytics. |
+| Validação  | **Zod**                                       | contratos de entrada/saída compartilhados.             |
+| UI         | **Tailwind + componentes** (ex.: shadcn/ui)   | produtividade e consistência.                          |
+
 
 ### 2.2 Dados e auth
 
-| Camada | Tecnologia | Justificativa |
-|--------|------------|---------------|
-| Banco | **Supabase Postgres** | multi-tenant com RLS, backups, replicação. |
-| Auth | **Supabase Auth** (email/OAuth) + **sessões** no app | reduz custo de implementar IAM. |
-| Arquivos | **Supabase Storage** | comprovantes, mídias de templates, exports. |
-| Busca (fase 2) | **pgvector** (Supabase) | RAG/FAQ interno com guardrails. |
+
+| Camada         | Tecnologia                                           | Justificativa                               |
+| -------------- | ---------------------------------------------------- | ------------------------------------------- |
+| Banco          | **Supabase Postgres**                                | multi-tenant com RLS, backups, replicação.  |
+| Auth           | **Supabase Auth** (email/OAuth) + **sessões** no app | reduz custo de implementar IAM.             |
+| Arquivos       | **Supabase Storage**                                 | comprovantes, mídias de templates, exports. |
+| Busca (fase 2) | **pgvector** (Supabase)                              | RAG/FAQ interno com guardrails.             |
+
 
 ### 2.3 Mensageria e pagamentos
 
-| Integração | Opção “oficial/robusta” | Opção “time-to-market” |
-|------------|-------------------------|-------------------------|
-| WhatsApp | **Meta Cloud API** | BSP (Twilio, Z-API, etc.) via adapter |
-| Pix | PSP com API moderna (**Efí/Gerencianet, Asaas, Mercado Pago**, etc.) | escolher por taxa, SLA webhook, sandbox |
+
+| Integração | Opção “oficial/robusta”                                              | Opção “time-to-market”                  |
+| ---------- | -------------------------------------------------------------------- | --------------------------------------- |
+| WhatsApp   | **Meta Cloud API**                                                   | BSP (Twilio, Z-API, etc.) via adapter   |
+| Pix        | PSP com API moderna (**Efí/Gerencianet, Asaas, Mercado Pago**, etc.) | escolher por taxa, SLA webhook, sandbox |
+
+
+### 2.3.1 Fiscal (NF-e / NFS-e / NFC-e) — padrão de integração
+
+**Decisão de arquitetura recomendada (Release 2+):** não implementar **consumo direto** dos Web Services SEFAZ/prefeituras no `apps/web` inicial, salvo necessidade estratégica extrema. Em vez disso, usar `**FiscalProvider`** (interface interna) com **adaptadores** para um ou mais **emissores/APIs de mercado** que já concentram:
+
+- assinatura XML (quando aplicável) e comunicação TLS/mTLS conforme exigência do canal;
+- tratamento de **rejeição/denegação**, contingências comuns e geração de **PDF**;
+- **webhooks** de status (autorizada/cancelada) e, em alguns casos, **gestão de certificado** (upload A1 ou integração com API de certificados do parceiro).
+
+**Exemplos de fornecedores frequentemente avaliados em RFPs técnicas** (não é recomendação comercial; validar cobertura por **UF** + **município** + roadmap **NFS-e Nacional**):
+
+
+| Fornecedor / produto (referência de mercado) | Papel típico                                                                             |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Focus NFe** (API documentada)              | NF-e/NFC-e/NFS-e via REST, webhooks                                                      |
+| **NFE.io**                                   | API unificada para múltiplos documentos (evolução documentada em release notes públicas) |
+| **PlugNotas / TecnoSpeed**                   | Suíte “DF-e” com API REST e conectores                                                   |
+| **Brasil NFe** e similares                   | Ênfase em **NFS-e** multi-prefeitura / APIs REST                                         |
+
+
+**Sistema Nacional da NFS-e (gov.br):** tendência de **centralização** com APIs para **DPS**, parâmetros municipais e consultas; o adaptador `FiscalProvider` deve permitir **modo “nacional”** vs. **modo legado municipal** sem reescrever o domínio de aplicação.
+
+**Certificado digital:** preferir modelos em que o **segredo de assinatura** fica no **HSM/vault do provedor** ou em **secret manager** com acesso só pelo worker; **nunca** enviar `.pfx` ao browser. Rotacionar credenciais; alertar **T-30 / T-7** dias do vencimento.
 
 ### 2.4 Filas e agendamento (crítico para escala)
 
@@ -96,12 +135,14 @@ flowchart LR
 
 ### 2.5 Observabilidade
 
-| Área | Ferramenta |
-|------|--------------|
-| Frontend | Vercel Analytics / Web Vitals |
-| Erros | Sentry (browser + server) |
-| Produto | Posthog ou Mixpanel (eventos de funil) |
+
+| Área     | Ferramenta                                                           |
+| -------- | -------------------------------------------------------------------- |
+| Frontend | Vercel Analytics / Web Vitals                                        |
+| Erros    | Sentry (browser + server)                                            |
+| Produto  | Posthog ou Mixpanel (eventos de funil)                               |
 | Logs API | Vercel logs + export para provedor (Axiom/Datadog) quando necessário |
+
 
 ### 2.6 IA (avançado, opcional no MVP)
 
@@ -122,12 +163,17 @@ Todas as tabelas abaixo incluem `tenant_id UUID NOT NULL`.
 - **memberships** — (`user_id`, `tenant_id`, `role`).
 - **customers** — clientes finais do tenant (telefone WA normalizado E.164, opt-in flags).
 - **deals / quotes** — orçamentos (estado, valor, expiração).
-- **invoices / payment_intents** — intenção Pix, QR estático/dinâmico, vencimento.
+- **payment_intents** (e registros de cobrança associados) — intenção Pix, QR estático/dinâmico, vencimento (**evitar** nome genérico `invoices` para não colidir com **nota fiscal**).
+- **fiscal_profiles** — parâmetros por tenant: UF, município IE, regime, ambiente homolog/prod, CNAE, regime especial, configuração do `FiscalProvider`.
+- **fiscal_catalog_items** — produtos/serviços com campos fiscais (NCM/CFOP ou item de serviço municipal/nacional).
+- **fiscal_documents** — unidade de emissão: tipo (`nfe`  `nfce`  `nfse`), estado (`draft`, `queued`, `submitted`, `authorized`, `rejected`, `denied`, `cancelled`), chaves externas (`provider_id`, `access_key`), vínculos opcionais a `quote_id` / `payment_intent_id`, payload resumido e hashes.
+- **fiscal_document_files** — referências a **XML** e **PDF** no **Supabase Storage** (bucket privado + signed URLs de curta duração).
+- **fiscal_events** — append-only de retornos (código, mensagem bruta sanitizada, timestamps) para auditoria e suporte.
 - **message_templates** — templates versionados + variáveis.
 - **flows** — definição declarativa (JSON) ou máquina de estados (recomendado: tabelas `flow_steps`).
 - **scheduled_actions** — próxima execução, payload, status (`pending/sent/failed/cancelled`).
 - **events** — log append-only (webhook recebido, envio, erro) para auditoria.
-- **integrations** — tokens cifrados por tenant (Meta, PSP).
+- **integrations** — tokens cifrados por tenant (Meta, PSP, **FiscalProvider**); metadados de certificado (sem private key em claro).
 
 ### 3.2 Row Level Security (RLS)
 
@@ -170,18 +216,36 @@ Estados sugeridos: `draft → sent → opened? → reminded → accepted → pai
 
 Cadência default (configurável): T+0 (envio), T+24h, T+72h, T+7d — com **supressão** se cliente responder.
 
+### 4.5 Emissão fiscal (Release 2 — happy path)
+
+1. Gatilho: `payment_intent.status = paid` **ou** ação manual “Emitir NF” (RBAC).
+2. Montagem do **DTO fiscal** a partir de `fiscal_catalog_items`, `customers`, `fiscal_profiles` (validação Zod + regras mínimas de negócio).
+3. Worker chama `FiscalProvider.emit(dto)` com **idempotency_key** = hash estável (tenant + deal + valor + tipo) — ajustável para evitar colisões legítimas.
+4. Persistir `fiscal_documents` em `queued` → aguardar webhook/polling (definido pelo provedor) → `authorized`.
+5. Persistir XML/PDF no Storage; gravar `fiscal_events`.
+6. Enfileirar envio WhatsApp/e-mail com **link assinado** para PDF (TTL curto) e mensagem operacional (sem aconselhamento tributário).
+
+### 4.6 Rejeição, cancelamento e conciliação
+
+- **Rejeição:** transição para `rejected`, código na `fiscal_events`; UI de correção altera `draft` derivado ou reemite conforme política do documento (nunca duplicar sem nova idempotência).
+- **Cancelamento:** somente dentro das janelas legais; operação assíncrona com confirmação do provedor/órgão.
+- **Conciliação:** se valor Pix ≠ valor nota, exigir **override** com motivo + usuário autenticado (auditoria).
+
 ---
 
 ## 5. API surface (interno)
 
-| Endpoint | Método | Uso |
-|----------|--------|-----|
-| `/api/webhooks/meta` | GET/POST | verificação + eventos WhatsApp |
-| `/api/webhooks/psp` | POST | eventos Pix |
-| `/api/cron/dispatch` | POST | disparos agendados (protegido por secret header ou Vercel Cron) |
-| `/api/health` | GET | readiness |
 
-**Segredos:** `CRON_SECRET`, `META_APP_SECRET`, `PSP_WEBHOOK_SECRET`, chaves `service_role` apenas server-side.
+| Endpoint               | Método   | Uso                                                             |
+| ---------------------- | -------- | --------------------------------------------------------------- |
+| `/api/webhooks/meta`   | GET/POST | verificação + eventos WhatsApp                                  |
+| `/api/webhooks/psp`    | POST     | eventos Pix                                                     |
+| `/api/webhooks/fiscal` | POST     | eventos do **FiscalProvider** (assinatura por vendor)           |
+| `/api/cron/dispatch`   | POST     | disparos agendados (protegido por secret header ou Vercel Cron) |
+| `/api/health`          | GET      | readiness                                                       |
+
+
+**Segredos:** `CRON_SECRET`, `META_APP_SECRET`, `PSP_WEBHOOK_SECRET`, `FISCAL_WEBHOOK_SECRET` (ou por vendor), chaves `service_role` apenas server-side.
 
 ---
 
@@ -192,6 +256,8 @@ Cadência default (configurável): T+0 (envio), T+24h, T+72h, T+7d — com **sup
 - **WAF/CDN:** Cloudflare na frente (opcional) se necessário anti-abuso.
 - **SAST/Dependency review** no CI (GitHub Actions).
 - **LGPD:** rotinas `export_tenant_data()` e `delete_tenant_data()` planejadas desde o schema.
+- **Fiscal / certificados:** criptografia em repouso para segredos (KMS do provedor cloud ou pgcrypto + gestão de chave); **proibir** log de XML completo em produção (vazamento de dados de terceiros); mascarar CPF/CNPJ em logs não estruturados.
+- **Integridade:** hashes (`sha256`) do XML armazenado para prova de não alteração pós-autorização.
 
 ---
 
@@ -205,13 +271,16 @@ Cadência default (configurável): T+0 (envio), T+24h, T+72h, T+7d — com **sup
 
 ## 8. Estratégia de custo (orientação)
 
-| Componente | Custo típico inicial | Gatilho de upgrade |
-|------------|---------------------|-------------------|
-| Vercel hobby/pro | baixo | tráfego, builds, seats |
-| Supabase free/pro | baixo | armazenamento, conexões, egress |
-| Meta conversas | variável por categoria 24h | modelo de precificação do produto deve refletir custo |
-| PSP | % por transação | repasse/ajuste de taxa SaaS |
-| Filas gerenciadas | baixo → médio | volume de jobs, SLAs |
+
+| Componente         | Custo típico inicial         | Gatilho de upgrade                                    |
+| ------------------ | ---------------------------- | ----------------------------------------------------- |
+| Vercel hobby/pro   | baixo                        | tráfego, builds, seats                                |
+| Supabase free/pro  | baixo                        | armazenamento, conexões, egress                       |
+| Meta conversas     | variável por categoria 24h   | modelo de precificação do produto deve refletir custo |
+| PSP                | % por transação              | repasse/ajuste de taxa SaaS                           |
+| Filas gerenciadas  | baixo → médio                | volume de jobs, SLAs                                  |
+| **FiscalProvider** | típico: **por nota** + setup | volume mensal de NF; multi-UF; storage de XML         |
+
 
 ---
 
@@ -233,12 +302,20 @@ Cadência default (configurável): T+0 (envio), T+24h, T+72h, T+7d — com **sup
 - Event tracking produto.
 - Modelos de scoring de churn / recompra (começar com regras, evoluir ML).
 
+### Fase D — Fiscal (Release 2 do PRD)
+
+- Implementar `FiscalProvider` + **adapter** do fornecedor escolhido em homologação.
+- Schema `fiscal_`*, Storage, webhooks `/api/webhooks/fiscal`, métricas e alertas.
+- **Sandbox obrigatório:** suite de testes com payloads de rejeição simulados (quando o vendor permitir) ou gravados (VCR) com segredos redigidos.
+
 ---
 
 ## 10. Critérios de pronto técnico (DoD)
 
 - Testes automatizados para: validação de webhook, máquina de estados do orçamento, RLS (testcontainers ou supabase local).
+- **Fiscal:** testes de **idempotência** de emissão, transições de estado `fiscal_documents`, validação de assinatura de webhook do provider, **não regressão** de export XML/PDF.
 - Runbook: “número bloqueado”, “webhook duplicado”, “PSP fora do ar”.
+- Runbook fiscal: “certificado a vencer”, “rejeição em massa SEFAZ”, “webhook fiscal duplicado/fora de ordem”.
 - Backups e restore testados (Supabase PITR no plano pago).
 
 ---
