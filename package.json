@@ -9,11 +9,18 @@
     "dev": "npm run dev -w web",
     "build": "npm run build -w web",
     "lint": "npm run lint -w web && eslint packages/domain",
-    "typecheck": "npm run typecheck -w web && npm run typecheck -w @recebeai/domain && npm run typecheck -w @recebeai/application && npm run typecheck -w @recebeai/infrastructure"
+    "typecheck": "npm run typecheck -w web && npm run typecheck -w @recebeai/domain && npm run typecheck -w @recebeai/application && npm run typecheck -w @recebeai/infrastructure",
+    "supabase": "supabase",
+    "db:link": "node scripts/supabase-link.mjs",
+    "db:push": "node scripts/supabase-db-push.mjs",
+    "db:types": "node scripts/gen-database-types-pg.mjs",
+    "db:setup": "npm run db:link && npm run db:push && npm run db:types"
   },
   "devDependencies": {
     "@eslint/js": "^9.21.0",
     "eslint": "^9.21.0",
+    "pg": "^8.20.0",
+    "supabase": "^2.54.11",
     "typescript-eslint": "^8.24.1"
   },
   "engines": {

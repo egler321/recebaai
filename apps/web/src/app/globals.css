@@ -1,26 +1,377 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* ─────────────────────────────────────────────────────────────
+   RecebeAI — Design System Tokens
+   Dark-first, gamificado, minimalista fintech
+───────────────────────────────────────────────────────────── */
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* ── Fontes ─────────────────────────────────────────────── */
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains);
+
+  /* ── Brand (roxo Nubank-inspired) ──────────────────────── */
+  --color-brand-50:  #f0eeff;
+  --color-brand-100: #e0ddff;
+  --color-brand-200: #c4bdff;
+  --color-brand-300: #a090ff;
+  --color-brand-400: #7c5fff;
+  --color-brand-500: #6c47ff;
+  --color-brand-600: #5a35e8;
+  --color-brand-700: #4425cc;
+  --color-brand-800: #2e18a0;
+  --color-brand-900: #1a0d70;
+
+  /* ── Receita (verde — dinheiro entrando) ────────────────── */
+  --color-receita-50:  #e6fff5;
+  --color-receita-100: #b3ffdd;
+  --color-receita-200: #66ffbb;
+  --color-receita-300: #00f5a0;
+  --color-receita-400: #00d48a;
+  --color-receita-500: #00b374;
+
+  /* ── Gold (gamificação / conquistas) ────────────────────── */
+  --color-gold-300: #ffd966;
+  --color-gold-400: #ffca28;
+  --color-gold-500: #f59e0b;
+  --color-gold-600: #d97706;
+
+  /* ── Danger ──────────────────────────────────────────────  */
+  --color-danger-400: #f87171;
+  --color-danger-500: #ef4444;
+  --color-danger-600: #dc2626;
+
+  /* ── Warning ─────────────────────────────────────────────  */
+  --color-warning-400: #fb923c;
+  --color-warning-500: #f97316;
+
+  /* ── Superfícies Dark ────────────────────────────────────  */
+  --color-surface-950: #09090f;
+  --color-surface-900: #0f0f1a;
+  --color-surface-800: #161625;
+  --color-surface-700: #1e1e35;
+  --color-surface-600: #252542;
+  --color-surface-500: #2e2e52;
+  --color-surface-400: #4a4a7a;
+  --color-surface-300: #6b6b9e;
+  --color-surface-200: #9898c4;
+  --color-surface-100: #c8c8e8;
+  --color-surface-50:  #f0f0ff;
+
+  /* ── Border Radius ───────────────────────────────────────  */
+  --radius-sm:   4px;
+  --radius-md:   8px;
+  --radius-lg:   12px;
+  --radius-xl:   16px;
+  --radius-2xl:  24px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ─────────────────────────────────────────────────────────────
+   Variáveis semânticas — Dark (padrão)
+───────────────────────────────────────────────────────────── */
+:root {
+  --bg:             #09090f;
+  --surface:        #161625;
+  --surface-raised: #1e1e35;
+  --border:         #2e2e52;
+  --border-subtle:  #252542;
+  --text-primary:   #f0f0ff;
+  --text-secondary: #9898c4;
+  --text-muted:     #6b6b9e;
+  --accent:         #6c47ff;
+  --accent-hover:   #7c5fff;
+  --success:        #00f5a0;
+  --warning:        #f97316;
+  --danger:         #ef4444;
+  --achievement:    #f59e0b;
+
+  /* Gradientes */
+  --gradient-brand: linear-gradient(135deg, #6c47ff 0%, #00f5a0 100%);
+  --gradient-gold:  linear-gradient(135deg, #ffd966 0%, #f59e0b 100%);
+  --gradient-hero:  radial-gradient(ellipse at 50% 0%, rgba(108, 71, 255, 0.15) 0%, transparent 70%);
+
+  /* Shadows */
+  --shadow-sm:   0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-md:   0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-lg:   0 8px 32px rgba(0, 0, 0, 0.6);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --glow-brand:  0 0 40px rgba(108, 71, 255, 0.25);
+  --glow-receita:0 0 30px rgba(0, 245, 160, 0.20);
+  --glow-gold:   0 0 30px rgba(245, 158, 11, 0.30);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Light mode
+───────────────────────────────────────────────────────────── */
+[data-theme="light"] {
+  --bg:             #f8f8fc;
+  --surface:        #ffffff;
+  --surface-raised: #f0f0fa;
+  --border:         #e8e8f0;
+  --border-subtle:  #f0f0f8;
+  --text-primary:   #0f0f1a;
+  --text-secondary: #4a4a6a;
+  --text-muted:     #9898b4;
+  --accent:         #6c47ff;
+  --accent-hover:   #5a35e8;
+  --success:        #00b374;
+  --warning:        #f97316;
+  --danger:         #dc2626;
+  --achievement:    #d97706;
+  --shadow-card:    0 2px 8px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Base styles
+───────────────────────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg);
+  color: var(--text-primary);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Scrollbar custom
+───────────────────────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Focus ring global
+───────────────────────────────────────────────────────────── */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-md);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Selection
+───────────────────────────────────────────────────────────── */
+::selection {
+  background: rgba(108, 71, 255, 0.3);
+  color: var(--text-primary);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Keyframe Animations
+───────────────────────────────────────────────────────────── */
+
+/* Pulse glow para elementos com ação pendente */
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(108, 71, 255, 0); }
+  50%       { box-shadow: 0 0 20px 4px rgba(108, 71, 255, 0.4); }
+}
+
+/* Float para mock de UI na landing */
+@keyframes float {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  33%       { transform: translateY(-8px) rotate(0.5deg); }
+  66%       { transform: translateY(-4px) rotate(-0.5deg); }
+}
+
+/* Shimmer para skeleton loading */
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* Typing dots para WhatsApp preview */
+@keyframes typing-dot {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30%            { transform: translateY(-4px); opacity: 1; }
+}
+
+/* Blink do cursor de streak */
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0; }
+}
+
+/* Gradiente animado para achievement unlock */
+@keyframes gradient-shift {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* Draw SVG stroke */
+@keyframes draw-line {
+  from { stroke-dashoffset: 1000; }
+  to   { stroke-dashoffset: 0; }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Utility classes de animação
+───────────────────────────────────────────────────────────── */
+.animate-float {
+  animation: float 4s ease-in-out infinite;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+.animate-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--surface) 0%,
+    var(--surface-raised) 50%,
+    var(--surface) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+.animate-gradient {
+  background-size: 200% 200%;
+  animation: gradient-shift 3s ease infinite;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Typing indicator (WhatsApp-like)
+───────────────────────────────────────────────────────────── */
+.typing-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: typing-dot 1.2s ease-in-out infinite;
+}
+.typing-dot:nth-child(2) { animation-delay: 0.2s; }
+.typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+/* ─────────────────────────────────────────────────────────────
+   Card base
+───────────────────────────────────────────────────────────── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+}
+
+.card:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-md);
+}
+
+.card-elevated {
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Gradient text
+───────────────────────────────────────────────────────────── */
+.gradient-text {
+  background: var(--gradient-brand);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.gradient-text-gold {
+  background: var(--gradient-gold);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Glassmorphism sutil
+───────────────────────────────────────────────────────────── */
+.glass {
+  background: rgba(22, 22, 37, 0.8);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(46, 46, 82, 0.6);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Partícula de fundo (landing)
+───────────────────────────────────────────────────────────── */
+.particle-bg {
+  background-image:
+    radial-gradient(circle at 20% 80%, rgba(108, 71, 255, 0.08) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(0, 245, 160, 0.05) 0%, transparent 50%),
+    radial-gradient(circle at 50% 50%, rgba(108, 71, 255, 0.03) 0%, transparent 70%);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Sidebar active item
+───────────────────────────────────────────────────────────── */
+.sidebar-item-active {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  border-left: 2px solid var(--accent);
+}
+
+.sidebar-item {
+  border-left: 2px solid transparent;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.sidebar-item:hover {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Status badge colors
+───────────────────────────────────────────────────────────── */
+.status-authorized  { color: var(--success); background: rgba(0, 245, 160, 0.1); }
+.status-pending     { color: var(--warning); background: rgba(249, 115, 22, 0.1); }
+.status-rejected    { color: var(--danger);  background: rgba(239, 68, 68, 0.1); }
+.status-draft       { color: var(--text-muted); background: rgba(107, 107, 158, 0.1); }
+.status-transmitting { color: var(--accent); background: rgba(108, 71, 255, 0.1); }
+
+/* ─────────────────────────────────────────────────────────────
+   Reduce motion
+───────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .animate-float,
+  .animate-pulse-glow,
+  .animate-shimmer,
+  .animate-gradient {
+    animation: none;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

@@ -27,3 +27,7 @@ Thumbs.db
 .aiox-core/local/
 .claude/settings.local.json
 .aiox/install-log.txt
+
+# Supabase CLI (estado local; detalhes em supabase/.gitignore)
+supabase/.branches/
+supabase/.temp/

@@ -1,0 +1,2 @@
+failed to parse connection string: cannot parse `postgresql://postgres:xxxxxx@db.vzekiazyxwgriwzyvnhd.supabase.co:5432/postgres?sslmode=require`: failed to parse as URL (parse "postgresql://postgres:M4J0E6r3c3b14%%21@db.vzekiazyxwgriwzyvnhd.supabase.co:5432/postgres?sslmode=require": invalid URL escape "%%2")
+Try rerunning the command with --debug to troubleshoot the error.

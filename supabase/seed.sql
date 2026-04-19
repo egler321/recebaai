@@ -1,0 +1,1 @@
+-- Sem dados de seed por padrão. Ative seeds em supabase/config.toml quando necessário.
