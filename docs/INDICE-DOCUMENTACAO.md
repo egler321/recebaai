@@ -3,8 +3,8 @@
 
 | Documento                                                                          | Descrição                                                                                                                                |
 | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [PRD-plataforma-receita-automatizada.md](./PRD-plataforma-receita-automatizada.md) | Requisitos de produto, escopo, releases (MVP + **Fiscal v1**), NF-e/NFS-e/NFC-e, métricas, riscos e GTM. **v1.1**                        |
-| [SDD-plataforma-receita-automatizada.md](./SDD-plataforma-receita-automatizada.md) | Arquitetura, stack (Vercel + Supabase), dados, segurança, integrações WhatsApp/Pix/**FiscalProvider**, filas e roadmap técnico. **v1.1** |
+| [PRD-plataforma-receita-automatizada.md](./PRD-plataforma-receita-automatizada.md) | Requisitos de produto, princípios de engenharia (Clean/Hexagonal), **WhatsApp Meta vs Evolution API**, releases (MVP + **Fiscal v1**), NF-e/NFS-e/NFC-e, NFRs, riscos e GTM. **v1.3** |
+| [SDD-plataforma-receita-automatizada.md](./SDD-plataforma-receita-automatizada.md) | Arquitetura: **Clean Architecture**, ports (`MessagingPort` Meta/Evolution, `FiscalPort`, etc.), webhooks, monorepo, stack Vercel + Supabase, dados, segurança, roadmap e DoD. **v1.3** |
 | [marketing-strategy-mei.html](./marketing-strategy-mei.html)                       | Playbook de growth, análise competitiva, squad de agentes de marketing e roadmap de marketing (referência original).                     |
 
 

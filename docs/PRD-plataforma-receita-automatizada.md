@@ -1,7 +1,7 @@
 # PRD — Plataforma de Receita Automatizada (MEI/PME)
 
-**Versão:** 1.1  
-**Data:** 2026-04-18 (atualizado em 2026-04-19 — módulo fiscal)  
+**Versão:** 1.3  
+**Data:** 2026-04-18 (atualizado em 2026-04-19 — módulo fiscal; arquitetura limpa; **Evolution API** para WhatsApp)  
 **Status:** Rascunho executivo para alinhamento produto/engenharia  
 **Fontes internas:** `docs/marketing-strategy-mei.html`  
 **Referência de produto externa (landing):** [AutoPME — Catálogo de Automações](https://autopme-avyft4ay.manus.space/) (conteúdo comercial/gerado; métricas e claims devem ser validados antes de uso público)
@@ -39,6 +39,16 @@ Uma **máquina de receita** que combina **automação conversacional no WhatsApp
 3. **Canal-first Brasil:** WhatsApp como eixo; Pix como liquidação preferencial.
 4. **Automação opinativa com segurança:** templates aprovados, limites de frequência, janelas de silêncio, compliance LGPD.
 5. **Fiscal defensável:** nenhuma automação fiscal “caixa-preta”; regras versionadas; trilha de auditoria por documento; **humano responsável** (perfil contador/dono) para parametrização e exceções.
+
+### 1.5 Princípios de engenharia (padrões globais aplicáveis)
+
+O produto adota **Clean Architecture de forma pragmática** em **monólito modular** (Next.js + Supabase), complementada por **Ports and Adapters (Hexagonal)**, práticas **SOLID** (em especial inversão de dependência), **DDD leve** (bounded contexts e linguagem ubíqua) e **12-Factor** para operação na Vercel. **CQRS completo** e **Event Sourcing** **não** são obrigatórios no MVP; **CQRS parcial** (separação leitura/escrita) permanece opcional para fases de escala.
+
+1. **Regra de dependência:** o núcleo (entidades, políticas de domínio, **casos de uso**) **não importa** SDKs de Meta, PSP, Fiscal, nem cliente Supabase; frameworks ficam nas **bordas** (HTTP, workers, adapters).
+2. **Integrações substituíveis:** toda integração externa expõe um **port** estável (`MessagingPort`, `PaymentPort`, `FiscalPort`, repositórios, relógio); trocar BSP, **adapter Evolution ↔ Meta Cloud**, PSP ou **implementação** de `FiscalPort` não reescreve regras de negócio.
+3. **Casos de uso como contrato:** cada fluxo relevante do PRD (orçamento, Pix, emissão fiscal) mapeia a um **application service** testável; webhooks e UI apenas **orquestram** chamadas a esses casos de uso.
+4. **Observabilidade por caso de uso:** logs e métricas carregam `tenant_id`, `correlation_id` e nome do caso de uso — alinhado às trilhas de auditoria de mensagens e documentos fiscais.
+5. **Anti-corruption:** conversão de payloads externos (Meta, PSP, fiscal) em **DTOs internos** na borda, antes do domínio.
 
 ---
 
@@ -120,7 +130,7 @@ O produto deve tratar **NF-e**, **NFS-e** e **NFC-e** como **famílias distintas
 2. **Catálogo fiscal:** produtos/serviços com NCM/CFOP (NF-e) ou código de serviço municipal / tributação NFS-e (conforme município/nacional); versionamento e importação assistida (CSV/planilha).
 3. **Emissão:** criar documento a partir de **orçamento aceito** e/ou **pagamento confirmado** (gatilhos configuráveis por tenant).
 4. **Ciclo de vida do documento:** rascunho → transmitido → **autorizado** / **rejeitado** / **denegado**; **cancelamento** dentro dos prazos legais; **Carta de Correção Eletrônica (CC-e)** para NF-e quando suportado (fase posterior).
-5. **Entrega ao cliente final:** link seguro para **PDF/DANFE/DANFSe**, envio por **WhatsApp** (mensagem template + anexo conforme política Meta) e e-mail opcional.
+5. **Entrega ao cliente final:** link seguro para **PDF/DANFE/DANFSe**, envio por **WhatsApp** (Cloud API: templates/HSM conforme Meta; Evolution: mensagens de sessão conforme limites da API) e e-mail opcional.
 6. **Armazenamento:** persistir **XML + metadados** por documento; export em lote para contador (ZIP) com RBAC.
 7. **Conciliação mínima:** associar `payment_intent` / Pix recebido ao documento fiscal emitido (quando valores batem ou com ajuste manual).
 8. **Painel de exceções:** fila de rejeições com **código retorno** SEFAZ/prefeitura/provedor, sugestão de correção (texto operacional, não “aconselhamento tributário”).
@@ -136,7 +146,51 @@ O produto deve tratar **NF-e**, **NFS-e** e **NFC-e** como **famílias distintas
 
 #### 3.6.4 Reforma tributária (IBS / CBS) — implicação de produto
 
-Há **cronograma gradual** de novos campos e regras nos documentos eletrônicos; o mercado de **APIs unificadas** (ex.: evolução de fornecedores que concentram NF-e/NFC-e/NFS-e) reduz atrito de integração, mas **exige upgrades recorrentes** no conector fiscal. O PRD assume **camada `FiscalProvider` versionada** (ver SDD) e **changelog fiscal** visível ao tenant/contador.
+Há **cronograma gradual** de novos campos e regras nos documentos eletrônicos; o mercado de **APIs unificadas** (ex.: evolução de fornecedores que concentram NF-e/NFC-e/NFS-e) reduz atrito de integração, mas **exige upgrades recorrentes** no conector fiscal. O PRD assume **`FiscalPort` versionado** (conector fiscal; ver SDD §1.2) e **changelog fiscal** visível ao tenant/contador.
+
+### 3.7 Integração WhatsApp — Meta Cloud API e **Evolution API**
+
+#### 3.7.1 O que é a Evolution API
+
+A **[Evolution API](https://github.com/EvolutionAPI/evolution-api)** é uma solução **open source** (Apache 2.0, com matriz comercial no ecossistema) para expor **REST** e **webhooks** sobre sessões WhatsApp, em geral usando o **Baileys** (protocolo compatível com **WhatsApp Web** / “linked devices”). Documentação oficial de referência: [doc.evolution-api.com](https://doc.evolution-api.com/) (v2: Docker, webhooks, variáveis de ambiente).
+
+**Capacidades relevantes para o produto:**
+
+- Autenticação por **QR Code** ou **pairing code** (dispositivo vinculado); persistência de sessão (PostgreSQL/Redis conforme deploy).
+- **Instâncias** nomeadas (uma por número/conexão), API com **chave** (`AUTHENTICATION_API_KEY`).
+- **Webhooks** configuráveis (global ou por instância), dezenas de eventos (`MESSAGES_UPSERT`, `MESSAGES_UPDATE`, `CONNECTION_UPDATE`, `QRCODE_UPDATED`, presença, contatos, etc.), com filtros e **retentativas** documentados.
+- Deploy **Docker / Docker Compose** recomendado com **PostgreSQL + Redis**; **Docker Swarm** + Traefik para HA em cenários avançados.
+- Imagens e tags evoluem no tempo (ex.: `atendai/evolution-api`, `evoapicloud/evolution-api` — **validar imagem suportada** no momento do deploy).
+
+#### 3.7.2 Postura de produto: oficial vs Evolution
+
+| Critério | **Meta WhatsApp Cloud API** (oficial) | **Evolution API** (Baileys / não oficial) |
+|----------|----------------------------------------|--------------------------------------------|
+| Conformidade com **ToS** Meta/WhatsApp Business | Alinhada ao programa comercial oficial | **Risco alto:** automação via cliente não oficial costuma **violar** políticas de uso; possibilidade de **banimento** de número sem aviso prévio |
+| **Templates / HSM** e escala B2B | Suportado nativamente | Modelo diferente (mensagens de sessão); **não** equivalência 1:1 com Cloud API |
+| Custo operacional | Conversas / categorias Meta + BSP se houver | Infra própria (VPS, DB, Redis) + operação; pode reduzir **custo variável** Meta em troca de **risco e ops** |
+| Time-to-market MEI | Credenciais Meta + WABA | QR code, sem WABA; rápido para experimentação |
+| LGPD / segurança | DPA Meta, fluxos conhecidos | Dados trafegam pela **infra do operador**; exige contrato, **DPA**, hardening e **aceite explícito** de risco pelo tenant |
+
+**Decisão de produto (normativa neste PRD):**
+
+1. **Caminho padrão recomendado para B2B em produção:** **Meta Cloud API** (ou BSP homologado) via `MessagingPort` — menor risco reputacional e jurídico.
+2. **Evolution API** fica como **opção documentada**, principalmente para: **BYO** (bring your own) — tenant ou parceiro hospeda a Evolution; **piloto interno**; ou segmentos com **aceite formal** de risco (checkbox + registro de auditoria).
+3. O **mesmo** desenho de **casos de uso** (follow-up, Pix, fiscal) deve funcionar com **qualquer** implementação de `MessagingPort` (ver SDD), sem bifurcar regras de negócio.
+
+#### 3.7.3 Requisitos funcionais quando Evolution estiver habilitado
+
+- Cadastro no painel: **URL base** da Evolution, **API key**, **nome da instância** (ou criação via API), política de webhook apontando para o endpoint do produto na Vercel.
+- Estados de conexão visíveis: `qr_pending`, `connected`, `disconnected`, `banned_suspected` (heurística + eventos `CONNECTION_UPDATE`).
+- Inbound: processar `MESSAGES_UPSERT` / updates com **idempotência** (IDs de mensagem Evolution/WhatsApp).
+- Outbound: enviar texto/mídia/documento conforme limites da API Evolution; respeitar **anti-spam** do PRD (cadência, opt-out).
+- **Mídia e anexos** (ex.: PDF de NF): alinhar limites de tamanho e tipo com a Evolution e com políticas WhatsApp.
+
+#### 3.7.4 Compliance e jurídico (obrigatório antes de “ligar” Evolution para clientes)
+
+- Parecer jurídico sobre **ToS Meta** e política de **automação** para o modelo de cobrança do produto (SaaS multi-tenant vs BYO).
+- DPA com cliente quando a Evolution rodar em infra do **fornecedor** do produto (subprocessador).
+- Plano de **continuidade** se o número for banido (fallback, comunicação ao tenant).
 
 ---
 
@@ -149,8 +203,10 @@ Conforme convergência AutoPME + estratégia de lançamento:
 1. **Follow-up automático de orçamento** (sequência padrão + personalização leve).
 2. **Lembrete de pagamento inteligente** (escada de 3–7 dias, políticas anti-spam).
 3. **Mensagem pós-venda personalizada** (template + variáveis).
-4. **Integração WhatsApp oficial (Meta Cloud API)** como caminho padrão; camada de abstração para BSP opcional.
+4. **WhatsApp:** **Meta Cloud API** como **padrão** de produção; **`MessagingPort` + adapter Evolution** como opção (BYO ou ambiente controlado), com **termo de risco** e feature flag (ver §3.7).
 5. **Pix:** geração de cobrança/QR via provedor (definido no SDD), webhook de confirmação, conciliação mínima no painel.
+
+**Arquitetura na Release 1:** mesmo com uma única implementação de Meta **ou** Evolution + uma de PSP, o código deve nascer com **ports + adapters** e **casos de uso** separados da UI/Route Handlers (ver SDD §1.2–1.3), evitando refatoração custosa antes da Release 2 fiscal.
 
 **Fora da Release 1:** marketplace de contadores, crédito embutido, IA totalmente autônoma sem revisão humana.
 
@@ -178,7 +234,7 @@ Conforme convergência AutoPME + estratégia de lançamento:
 
 ### 5.1 Performance e disponibilidade
 
-- Webhooks de PSP e Meta com processamento idempotente.
+- Webhooks de PSP, Meta e **Evolution** (quando habilitado) com processamento idempotente.
 - Metas: **p99 de ingestão de eventos < 5s** em condição normal (ajustar com SLO formal pós-baseline).
 
 ### 5.2 Segurança e privacidade (LGPD)
@@ -197,6 +253,13 @@ Conforme convergência AutoPME + estratégia de lançamento:
 
 - Isolamento forte por `tenant_id` em todas as tabelas e políticas (ver SDD).
 - RBAC: dono, operador, contador (somente leitura/export).
+
+### 5.5 Manutenibilidade, testabilidade e evolutividade
+
+- **Manutenibilidade:** troca de **PSP** ou de implementação de **`FiscalPort`** sem alterar entidades de domínio; prazo-alvo de engenharia para “swap” documentado no SDD (metas internas, não SLA ao cliente).
+- **Testabilidade:** domínio e casos de uso **testáveis sem rede**; adapters com testes de **contrato** ou fixtures oficiais quando existirem; fakes in-memory dos ports nos testes de aplicação.
+- **Evolutividade (DDD leve):** limites claros entre contextos **Engagement** (mensagens/fluxos), **Payments** (Pix/cobrança) e **Fiscal** (documentos); vínculos entre contextos por **IDs** e eventos de integração, sem vazar detalhes de schema fiscal para o módulo de mensagens.
+- **Explicitamente fora do escopo obrigatório:** microserviços na fase inicial, **Event Sourcing** global, **CQRS estrito** em todo o sistema.
 
 ---
 
@@ -247,13 +310,16 @@ O HTML descreve **agentes de marketing** (growth, conteúdo, ads, etc.). No PRD 
 | Risco                                             | Mitigação                                                                                                                    |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Bloqueio/baixa qualidade do número WhatsApp       | políticas de envio, warm-up, HSM onde aplicável, observabilidade de qualidade                                                |
+| Uso de **Evolution/Baileys** (não oficial)        | banimento de número; comunicação proativa; preferir Cloud API em produção; termo de aceite; monitorar `CONNECTION_UPDATE` e anomalias |
+| **Evolution** fora do ar (self-hosted)            | healthcheck, réplicas/Swarm se HA; fila com DLQ; status “degradado” no painel do tenant                                      |
 | Chargebacks/disputas Pix                          | conciliação, comprovantes, limites de valor por fluxo                                                                        |
 | Dependência de BSP                                | abstração `MessagingProvider`, testes de contrato                                                                            |
 | LGPD                                              | DPA com subprocessadores, export/delete, minimização                                                                         |
 | Rejeição / **denegação** de nota                  | fila de exceções, mensagens claras com código, retry idempotente, suporte treinado                                           |
 | **Certificado digital** vencido/revogado          | alertas proativos, modo “só consulta” até renovação; integração com APIs de gestão de certificado do provedor quando existir |
-| Mudança SEFAZ / **NFS-e Nacional** / IBS-CBS      | `FiscalProvider` versionado, homologação contínua, feature flags por UF/município                                            |
+| Mudança SEFAZ / **NFS-e Nacional** / IBS-CBS      | `FiscalPort` + adapters versionados, homologação contínua, feature flags por UF/município                                     |
 | Conflito **pagamento vs nota** (valor divergente) | conciliação com ajuste manual obrigatório ou segunda linha de aprovação                                                      |
+| **Erosão arquitetural** (regra de negócio em Route Handler) | code review checklist, lint de camadas (onde aplicável), exemplos oficiais no repo apontando para casos de uso |
 
 
 ---
@@ -268,6 +334,9 @@ O HTML descreve **agentes de marketing** (growth, conteúdo, ads, etc.). No PRD 
 - **NFS-e:** nota de serviço; **DPS** (Declaração de Prestação de Serviço) no contexto do Sistema Nacional; **DANFSe**.
 - **Chave de acesso:** identificador único do documento (consulta pública conforme regras do modelo).
 - **CC-e:** carta de correção eletrônica (NF-e).
+- **Port (porta):** interface que o domínio/caso de uso invoca; implementada por um **adapter** na infraestrutura (ex.: `FiscalPort` → cliente HTTP do provedor).
+- **Caso de uso (application service):** orquestração de uma operação de negócio (ex.: `ConfirmPixPayment`, `EmitFiscalDocument`) usando ports e entidades.
+- **Evolution API:** gateway REST/webhook sobre sessão WhatsApp (stack típica Baileys); não é produto Meta; ver §3.7.
 
 ---
 
@@ -277,6 +346,7 @@ O HTML descreve **agentes de marketing** (growth, conteúdo, ads, etc.). No PRD 
 2. Provedor Pix “âncora” (custos, SLA, split).
 3. **Provedor fiscal “âncora”** (cobertura UF/município, custo por nota, qualidade de sandbox, suporte a **Sistema Nacional NFS-e**, roadmap IBS/CBS).
 4. Política de **armazenamento** de XML/PDF (prazo, custo de storage, direito de exportação ao cancelar assinatura).
+5. Hospedagem da Evolution: **SaaS opera** a Evolution vs **somente BYO** (tenant terceiro); impacto em suporte, SLA e DPA.
 
 ---
 
