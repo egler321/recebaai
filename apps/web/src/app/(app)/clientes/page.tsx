@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { containerVariants, itemVariants } from '@/lib/animations';
 import { formatCurrency, getInitials } from '@/lib/format';
+import posthog from 'posthog-js';
 
 const clients = [
   { id: '1', name: 'João da Silva', role: 'MEI', city: 'São Paulo', total: 4800, orders: 8, lastPurchase: '3 semanas', tags: ['bicicleta', 'reparo'], isVip: true },
@@ -32,7 +33,7 @@ export default function ClientesPage() {
           <h1 className="text-2xl font-black">Clientes</h1>
           <p className="text-sm text-[var(--text-muted)] mt-0.5">{clients.length} clientes cadastrados</p>
         </div>
-        <Button leftIcon={<Plus size={14} />}>Novo cliente</Button>
+        <Button leftIcon={<Plus size={14} />} onClick={() => posthog.capture('client_created')}>Novo cliente</Button>
       </motion.div>
 
       <motion.div variants={itemVariants} className="flex gap-2">

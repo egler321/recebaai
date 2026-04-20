@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { containerVariants, itemVariants } from '@/lib/animations';
 import { formatCurrency, formatRelativeTime } from '@/lib/format';
 import { cn } from '@/lib/cn';
+import posthog from 'posthog-js';
 
 type QuoteStatus = 'sent' | 'viewed' | 'negotiating' | 'accepted' | 'paid' | 'lost';
 
@@ -68,7 +69,7 @@ export default function ConversaoPage() {
         </div>
         <div className="flex gap-2">
           <Button variant="secondary" leftIcon={<Filter size={14} />} size="sm">Filtrar</Button>
-          <Button leftIcon={<Plus size={14} />} size="sm">Novo orçamento</Button>
+          <Button leftIcon={<Plus size={14} />} size="sm" onClick={() => posthog.capture('quote_created', { source: 'conversao_page' })}>Novo orçamento</Button>
         </div>
       </motion.div>
 

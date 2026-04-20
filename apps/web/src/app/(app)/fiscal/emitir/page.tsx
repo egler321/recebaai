@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { ProgressBar } from '@/components/ui/progress';
 import { pageVariants, scaleInVariants } from '@/lib/animations';
 import { formatCurrency } from '@/lib/format';
+import posthog from 'posthog-js';
 
 type Step = 1 | 2 | 3 | 4;
 type EmitStatus = 'idle' | 'transmitting' | 'authorized' | 'rejected';
@@ -35,8 +36,15 @@ export default function EmitirPage() {
 
   const handleEmit = async () => {
     setEmitStatus('transmitting');
-    await new Promise((r) => setTimeout(r, 2500));
-    setEmitStatus('authorized');
+    posthog.capture('fiscal_invoice_emit_started', { doc_type: docType, item_count: items.length, total });
+    try {
+      await new Promise((r) => setTimeout(r, 2500));
+      setEmitStatus('authorized');
+      posthog.capture('fiscal_invoice_authorized', { doc_type: docType, item_count: items.length, total });
+    } catch (err) {
+      posthog.captureException(err);
+      setEmitStatus('idle');
+    }
   };
 
   const STEPS = ['Tomador', 'Itens', 'Dados fiscais', 'Emissão'];

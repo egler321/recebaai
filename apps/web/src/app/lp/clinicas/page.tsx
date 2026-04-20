@@ -1,13 +1,107 @@
-import { Metadata } from 'next';
-import Link from 'next/link';
+'use client';
 
-export const metadata: Metadata = {
-  title: 'ConectaPay — Pare de perder dinheiro com horários vazios',
-  description: 'Automação de vendas e cobranças via WhatsApp com Pix. Confirmação de consulta, follow-up automático e cobrança para clínicas de estética.',
-  keywords: ['clínicas de estética', 'no-show', 'automação WhatsApp', 'cobrança Pix', 'follow-up automático'],
-};
+import { useState } from 'react';
+import Link from 'next/link';
+import { posthog } from 'posthog-js';
+
+interface FormData {
+  nome: string;
+  whatsapp: string;
+  segmento: string;
+  agendamentos: string;
+  dor: string;
+  lgpd: boolean;
+}
+
+interface FormErrors {
+  nome?: string;
+  whatsapp?: string;
+  segmento?: string;
+  agendamentos?: string;
+  dor?: string;
+  lgpd?: string;
+}
 
 export default function ClinicasLandingPage() {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [errors, setErrors] = useState<FormErrors>({});
+
+  const validateForm = (formData: FormData): boolean => {
+    const newErrors: FormErrors = {};
+
+    if (!formData.nome.trim()) {
+      newErrors.nome = 'Nome é obrigatório';
+    }
+    if (!formData.whatsapp.trim()) {
+      newErrors.whatsapp = 'WhatsApp é obrigatório';
+    }
+    if (!formData.segmento) {
+      newErrors.segmento = 'Segmento é obrigatório';
+    }
+    if (!formData.agendamentos) {
+      newErrors.agendamentos = 'Quantidade de agendamentos é obrigatória';
+    }
+    if (!formData.dor) {
+      newErrors.dor = 'Principal dor é obrigatória';
+    }
+    if (!formData.lgpd) {
+      newErrors.lgpd = 'Você precisa concordar com os termos';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setSubmitStatus('idle');
+    setErrorMessage('');
+    setErrors({});
+
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+
+    const data: FormData = {
+      nome: formData.get('nome') as string,
+      whatsapp: formData.get('whatsapp') as string,
+      segmento: formData.get('segmento') as string,
+      agendamentos: formData.get('agendamentos') as string,
+      dor: formData.get('dor') as string,
+      lgpd: formData.get('lgpd') === 'on',
+    };
+
+    if (!validateForm(data)) {
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch('/api/lp/clinicas/cadastro', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      posthog.capture('lp_clinicas_cadastro_attempt', data);
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || 'Erro ao enviar');
+      }
+
+      setSubmitStatus('success');
+      form.reset();
+    } catch (err) {
+      setSubmitStatus('error');
+      setErrorMessage(err instanceof Error ? err.message : 'Erro ao enviar. Tente novamente.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-surface-950">
       {/* Hero Section */}
@@ -25,6 +119,7 @@ export default function ClinicasLandingPage() {
             <div className="mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
               <a
                 href="#cadastro"
+                id='cadastro'
                 className="rounded-lg bg-brand-500 px-8 py-4 text-base font-semibold text-white shadow-glow-brand transition-all hover:bg-brand-400 hover:scale-105"
               >
                 👉 Quero entrar na lista de acesso antecipado
@@ -137,7 +232,7 @@ export default function ClinicasLandingPage() {
               },
               {
                 title: 'Mais tempo para o que importa',
-                description: 'Menos mensagem manual, menos esquecimento, mais foco em atender e crescer.',
+                description: 'Menos mensagem manual, menos esquecimento, mais foco em atender e crecer.',
               },
             ].map((benefit, i) => (
               <div key={i} className="flex gap-4">
@@ -199,118 +294,158 @@ export default function ClinicasLandingPage() {
           <h2 className="text-3xl font-bold text-text-primary sm:text-4xl text-center">
             Entre na lista. É grátis e leva 30 segundos.
           </h2>
-          <form className="mt-8 space-y-6 rounded-lg bg-surface-900 p-8 border border-surface-700">
-            <div>
-              <label htmlFor="nome" className="block text-sm font-medium text-text-primary mb-2">
-                Nome *
-              </label>
-              <input
-                type="text"
-                id="nome"
-                name="nome"
-                required
-                className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                placeholder="Seu nome"
-              />
-            </div>
 
-            <div>
-              <label htmlFor="whatsapp" className="block text-sm font-medium text-text-primary mb-2">
-                WhatsApp *
-              </label>
-              <input
-                type="tel"
-                id="whatsapp"
-                name="whatsapp"
-                required
-                className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                placeholder="(11) 9XXXX-XXXX"
-              />
+          {submitStatus === 'success' && (
+            <div className="mt-8 rounded-lg bg-success-900/20 border border-success-500 p-8 text-center">
+              <div className="text-5xl mb-4">🎉</div>
+              <h3 className="text-2xl font-bold text-success-400 mb-2">
+                Inscrição confirmada!
+              </h3>
+              <p className="text-text-secondary">
+                Obrigado pelo interesse. Em breve entraremos em contato pelo WhatsApp informado.
+              </p>
             </div>
+          )}
 
-            <div>
-              <label htmlFor="segmento" className="block text-sm font-medium text-text-primary mb-2">
-                Segmento *
-              </label>
-              <select
-                id="segmento"
-                name="segmento"
-                required
-                className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+          {submitStatus !== 'success' && (
+            <form onSubmit={handleSubmit} className="mt-8 space-y-6 rounded-lg bg-surface-900 p-8 border border-surface-700">
+              {submitStatus === 'error' && (
+                <div className="rounded-lg bg-danger-900/20 border border-danger-500 p-4 text-danger-400">
+                  {errorMessage}
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="nome" className="block text-sm font-medium text-text-primary mb-2">
+                  Nome *
+                </label>
+                <input
+                  type="text"
+                  id="nome"
+                  name="nome"
+                  required
+                  className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  placeholder="Seu nome"
+                />
+                {errors.nome && (
+                  <p className="mt-1 text-sm text-danger-400">{errors.nome}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="whatsapp" className="block text-sm font-medium text-text-primary mb-2">
+                  WhatsApp *
+                </label>
+                <input
+                  type="tel"
+                  id="whatsapp"
+                  name="whatsapp"
+                  required
+                  className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  placeholder="(11) 9XXXX-XXXX"
+                />
+                {errors.whatsapp && (
+                  <p className="mt-1 text-sm text-danger-400">{errors.whatsapp}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="segmento" className="block text-sm font-medium text-text-primary mb-2">
+                  Segmento *
+                </label>
+                <select
+                  id="segmento"
+                  name="segmento"
+                  required
+                  className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                >
+                  <option value="">Selecione...</option>
+                  <option value="clinica-medica">Clínica médica</option>
+                  <option value="estetica">Estética</option>
+                  <option value="depilacao">Depilação</option>
+                  <option value="pilates">Pilates</option>
+                  <option value="personal">Personal</option>
+                  <option value="barbearia">Barbearia</option>
+                  <option value="outro">Outro</option>
+                </select>
+                {errors.segmento && (
+                  <p className="mt-1 text-sm text-danger-400">{errors.segmento}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="agendamentos" className="block text-sm font-medium text-text-primary mb-2">
+                  Quantos agendamentos por semana? *
+                </label>
+                <select
+                  id="agendamentos"
+                  name="agendamentos"
+                  required
+                  className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                >
+                  <option value="">Selecione...</option>
+                  <option value="1-20">1–20</option>
+                  <option value="21-50">21–50</option>
+                  <option value="51-100">51–100</option>
+                  <option value="mais-100">+100</option>
+                </select>
+                {errors.agendamentos && (
+                  <p className="mt-1 text-sm text-danger-400">{errors.agendamentos}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="dor" className="block text-sm font-medium text-text-primary mb-2">
+                  Qual sua maior dor hoje? *
+                </label>
+                <select
+                  id="dor"
+                  name="dor"
+                  required
+                  className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                >
+                  <option value="">Selecione...</option>
+                  <option value="no-show">No-show</option>
+                  <option value="recompra">Recompra</option>
+                  <option value="cobranca">Cobrança</option>
+                  <option value="follow-up">Follow-up de leads</option>
+                  <option value="pacotes">Controle de pacotes</option>
+                </select>
+                {errors.dor && (
+                  <p className="mt-1 text-sm text-danger-400">{errors.dor}</p>
+                )}
+              </div>
+
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  id="lgpd"
+                  name="lgpd"
+                  required
+                  className="mt-1 h-4 w-4 rounded border-surface-600 bg-surface-800 text-brand-500 focus:ring-brand-500"
+                />
+                <label htmlFor="lgpd" className="text-sm text-text-secondary">
+                  Concordo em receber comunicações do ConectaPay via WhatsApp.
+                  Sem spam. Cancelamento a qualquer momento. (LGPD)
+                </label>
+              </div>
+              {errors.lgpd && (
+                <p className="text-sm text-danger-400">{errors.lgpd}</p>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full rounded-lg bg-brand-500 px-8 py-4 text-base font-semibold text-white shadow-glow-brand transition-all hover:bg-brand-400 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
               >
-                <option value="">Selecione...</option>
-                <option value="clinica-medica">Clínica médica</option>
-                <option value="estetica">Estética</option>
-                <option value="depilacao">Depilação</option>
-                <option value="pilates">Pilates</option>
-                <option value="personal">Personal</option>
-                <option value="barbearia">Barbearia</option>
-                <option value="outro">Outro</option>
-              </select>
-            </div>
+                {isSubmitting ? 'Enviando...' : '👉 Quero meu acesso antecipado'}
+              </button>
 
-            <div>
-              <label htmlFor="agendamentos" className="block text-sm font-medium text-text-primary mb-2">
-                Quantos agendamentos por semana? *
-              </label>
-              <select
-                id="agendamentos"
-                name="agendamentos"
-                required
-                className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-              >
-                <option value="">Selecione...</option>
-                <option value="1-20">1–20</option>
-                <option value="21-50">21–50</option>
-                <option value="51-100">51–100</option>
-                <option value="mais-100">+100</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="dor" className="block text-sm font-medium text-text-primary mb-2">
-                Qual sua maior dor hoje? *
-              </label>
-              <select
-                id="dor"
-                name="dor"
-                required
-                className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-              >
-                <option value="">Selecione...</option>
-                <option value="no-show">No-show</option>
-                <option value="recompra">Recompra</option>
-                <option value="cobranca">Cobrança</option>
-                <option value="follow-up">Follow-up de leads</option>
-                <option value="pacotes">Controle de pacotes</option>
-              </select>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <input
-                type="checkbox"
-                id="lgpd"
-                name="lgpd"
-                required
-                className="mt-1 h-4 w-4 rounded border-surface-600 bg-surface-800 text-brand-500 focus:ring-brand-500"
-              />
-              <label htmlFor="lgpd" className="text-sm text-text-secondary">
-                Concordo em receber comunicações do ConectaPay via WhatsApp.
-                Sem spam. Cancelamento a qualquer momento. (LGPD)
-              </label>
-            </div>
-
-            <button
-              type="submit"
-              className="w-full rounded-lg bg-brand-500 px-8 py-4 text-base font-semibold text-white shadow-glow-brand transition-all hover:bg-brand-400 hover:scale-105"
-            >
-              👉 Quero meu acesso antecipado
-            </button>
-
-            <p className="text-center text-sm text-text-muted">
-              Sem cartão de crédito. Sem compromisso. Só oportunidade.
-            </p>
-          </form>
+              <p className="text-center text-sm text-text-muted">
+                Sem cartão de crédito. Sem compromisso. Só oportunidade.
+              </p>
+            </form>
+          )}
         </div>
       </section>
 

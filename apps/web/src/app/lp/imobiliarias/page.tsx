@@ -1,13 +1,118 @@
-import { Metadata } from 'next';
-import Link from 'next/link';
+'use client';
 
-export const metadata: Metadata = {
-  title: 'ConectaPay — Padronize o atendimento da sua equipe imobiliária',
-  description: 'Automação de atendimento, follow-up e cobranças para imobiliárias via WhatsApp com Pix. Padronize o processo e pare de perder leads.',
-  keywords: ['imobiliárias', 'gestão de corretores', 'follow-up automático', 'WhatsApp imobiliária', 'pipeline imobiliária'],
-};
+import { useState } from 'react';
+import Link from 'next/link';
+import { posthog } from 'posthog-js';
+
+interface FormData {
+  nome: string;
+  whatsapp: string;
+  imobiliaria: string;
+  corretores: string;
+  faturamento: string;
+  problema: string;
+  cidade: string;
+  lgpd: boolean;
+}
+
+interface FormErrors {
+  nome?: string;
+  whatsapp?: string;
+  imobiliaria?: string;
+  corretores?: string;
+  faturamento?: string;
+  problema?: string;
+  cidade?: string;
+  lgpd?: string;
+}
 
 export default function ImobiliariasLandingPage() {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [errors, setErrors] = useState<FormErrors>({});
+
+  const validateForm = (formData: FormData): boolean => {
+    const newErrors: FormErrors = {};
+
+    if (!formData.nome.trim()) {
+      newErrors.nome = 'Nome é obrigatório';
+    }
+    if (!formData.whatsapp.trim()) {
+      newErrors.whatsapp = 'WhatsApp é obrigatório';
+    }
+    if (!formData.imobiliaria.trim()) {
+      newErrors.imobiliaria = 'Nome da imobiliária é obrigatório';
+    }
+    if (!formData.corretores) {
+      newErrors.corretores = 'Quantidade de corretores é obrigatória';
+    }
+    if (!formData.faturamento) {
+      newErrors.faturamento = 'Faturamento é obrigatório';
+    }
+    if (!formData.problema) {
+      newErrors.problema = 'Principal problema é obrigatório';
+    }
+    if (!formData.cidade.trim()) {
+      newErrors.cidade = 'Cidade é obrigatória';
+    }
+    if (!formData.lgpd) {
+      newErrors.lgpd = 'Você precisa concordar com os termos';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setSubmitStatus('idle');
+    setErrorMessage('');
+    setErrors({});
+
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+
+    const data: FormData = {
+      nome: formData.get('nome') as string,
+      whatsapp: formData.get('whatsapp') as string,
+      imobiliaria: formData.get('imobiliaria') as string,
+      corretores: formData.get('corretores') as string,
+      faturamento: formData.get('faturamento') as string,
+      problema: formData.get('problema') as string,
+      cidade: formData.get('cidade') as string,
+      lgpd: formData.get('lgpd') === 'on',
+    };
+
+    if (!validateForm(data)) {
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch('/api/lp/imobiliarias/cadastro', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      posthog.capture('lp_imobiliarias_cadastro_attempt', data);
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || 'Erro ao enviar');
+      }
+
+      setSubmitStatus('success');
+      form.reset();
+    } catch (err) {
+      setSubmitStatus('error');
+      setErrorMessage(err instanceof Error ? err.message : 'Erro ao enviar. Tente novamente.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
   return (
     <div className="min-h-screen bg-surface-950">
       {/* Hero Section */}
@@ -234,143 +339,189 @@ export default function ImobiliariasLandingPage() {
           <h2 className="text-3xl font-bold text-text-primary sm:text-4xl text-center">
             Candidate sua imobiliária ao piloto. Grátis. 2 minutos.
           </h2>
-          <form className="mt-8 space-y-6 rounded-lg bg-surface-900 p-8 border border-surface-700">
-            <div>
-              <label htmlFor="nome" className="block text-sm font-medium text-text-primary mb-2">
-                Nome *
-              </label>
-              <input
-                type="text"
-                id="nome"
-                name="nome"
-                required
-                className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                placeholder="Seu nome"
-              />
-            </div>
 
-            <div>
-              <label htmlFor="whatsapp" className="block text-sm font-medium text-text-primary mb-2">
-                WhatsApp *
-              </label>
-              <input
-                type="tel"
-                id="whatsapp"
-                name="whatsapp"
-                required
-                className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                placeholder="(11) 9XXXX-XXXX"
-              />
+          {submitStatus === 'success' && (
+            <div className="mt-8 rounded-lg bg-success-900/20 border border-success-500 p-8 text-center">
+              <div className="text-5xl mb-4">🎉</div>
+              <h3 className="text-2xl font-bold text-success-400 mb-2">
+                Candidatura enviada!
+              </h3>
+              <p className="text-text-secondary">
+                Obrigado pelo interesse. Analisaremos sua candidatura e retornaremos em até 48h úteis pelo WhatsApp informado.
+              </p>
             </div>
+          )}
 
-            <div>
-              <label htmlFor="imobiliaria" className="block text-sm font-medium text-text-primary mb-2">
-                Nome da imobiliária *
-              </label>
-              <input
-                type="text"
-                id="imobiliaria"
-                name="imobiliaria"
-                required
-                className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                placeholder="Nome da sua imobiliária"
-              />
-            </div>
+          {submitStatus !== 'success' && (
+            <form onSubmit={handleSubmit} className="mt-8 space-y-6 rounded-lg bg-surface-900 p-8 border border-surface-700">
+              {submitStatus === 'error' && (
+                <div className="rounded-lg bg-danger-900/20 border border-danger-500 p-4 text-danger-400">
+                  {errorMessage}
+                </div>
+              )}
 
-            <div>
-              <label htmlFor="corretores" className="block text-sm font-medium text-text-primary mb-2">
-                Quantos corretores na equipe? *
-              </label>
-              <select
-                id="corretores"
-                name="corretores"
-                required
-                className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              <div>
+                <label htmlFor="nome" className="block text-sm font-medium text-text-primary mb-2">
+                  Nome *
+                </label>
+                <input
+                  type="text"
+                  id="nome"
+                  name="nome"
+                  required
+                  className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  placeholder="Seu nome"
+                />
+                {errors.nome && (
+                  <p className="mt-1 text-sm text-danger-400">{errors.nome}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="whatsapp" className="block text-sm font-medium text-text-primary mb-2">
+                  WhatsApp *
+                </label>
+                <input
+                  type="tel"
+                  id="whatsapp"
+                  name="whatsapp"
+                  required
+                  className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  placeholder="(11) 9XXXX-XXXX"
+                />
+                {errors.whatsapp && (
+                  <p className="mt-1 text-sm text-danger-400">{errors.whatsapp}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="imobiliaria" className="block text-sm font-medium text-text-primary mb-2">
+                  Nome da imobiliária *
+                </label>
+                <input
+                  type="text"
+                  id="imobiliaria"
+                  name="imobiliaria"
+                  required
+                  className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  placeholder="Nome da sua imobiliária"
+                />
+                {errors.imobiliaria && (
+                  <p className="mt-1 text-sm text-danger-400">{errors.imobiliaria}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="corretores" className="block text-sm font-medium text-text-primary mb-2">
+                  Quantos corretores na equipe? *
+                </label>
+                <select
+                  id="corretores"
+                  name="corretores"
+                  required
+                  className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                >
+                  <option value="">Selecione...</option>
+                  <option value="2-5">2–5</option>
+                  <option value="6-10">6–10</option>
+                  <option value="11-20">11–20</option>
+                  <option value="mais-20">+20</option>
+                </select>
+                {errors.corretores && (
+                  <p className="mt-1 text-sm text-danger-400">{errors.corretores}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="faturamento" className="block text-sm font-medium text-text-primary mb-2">
+                  Fatura aproximado/mês? *
+                </label>
+                <select
+                  id="faturamento"
+                  name="faturamento"
+                  required
+                  className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                >
+                  <option value="">Selecione...</option>
+                  <option value="ate-50k">até R$50k</option>
+                  <option value="50k-150k">R$50–150k</option>
+                  <option value="150k-500k">R$150–500k</option>
+                  <option value="acima-500k">acima de R$500k</option>
+                </select>
+                {errors.faturamento && (
+                  <p className="mt-1 text-sm text-danger-400">{errors.faturamento}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="problema" className="block text-sm font-medium text-text-primary mb-2">
+                  Maior problema hoje: *
+                </label>
+                <select
+                  id="problema"
+                  name="problema"
+                  required
+                  className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                >
+                  <option value="">Selecione...</option>
+                  <option value="equipe-sem-padrao">Equipe sem padrão</option>
+                  <option value="falta-visibilidade">Falta de visibilidade do pipeline</option>
+                  <option value="follow-up-inconsistente">Follow-up inconsistente do time</option>
+                  <option value="cobranca-manual">Cobrança manual de aluguel</option>
+                  <option value="distribuicao-leads">Distribuição de leads sem controle</option>
+                </select>
+                {errors.problema && (
+                  <p className="mt-1 text-sm text-danger-400">{errors.problema}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="cidade" className="block text-sm font-medium text-text-primary mb-2">
+                  Cidade / UF *
+                </label>
+                <input
+                  type="text"
+                  id="cidade"
+                  name="cidade"
+                  required
+                  className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  placeholder="São Paulo / SP"
+                />
+                {errors.cidade && (
+                  <p className="mt-1 text-sm text-danger-400">{errors.cidade}</p>
+                )}
+              </div>
+
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  id="lgpd"
+                  name="lgpd"
+                  required
+                  className="mt-1 h-4 w-4 rounded border-surface-600 bg-surface-800 text-brand-500 focus:ring-brand-500"
+                />
+                <label htmlFor="lgpd" className="text-sm text-text-secondary">
+                  Concordo em receber comunicações do ConectaPay via WhatsApp.
+                  Opt-out a qualquer momento. Conforme LGPD.
+                </label>
+              </div>
+              {errors.lgpd && (
+                <p className="text-sm text-danger-400">{errors.lgpd}</p>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full rounded-lg bg-brand-500 px-8 py-4 text-base font-semibold text-white shadow-glow-brand transition-all hover:bg-brand-400 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
               >
-                <option value="">Selecione...</option>
-                <option value="2-5">2–5</option>
-                <option value="6-10">6–10</option>
-                <option value="11-20">11–20</option>
-                <option value="mais-20">+20</option>
-              </select>
-            </div>
+                {isSubmitting ? 'Enviando...' : '👉 Candidatar minha imobiliária ao piloto'}
+              </button>
 
-            <div>
-              <label htmlFor="faturamento" className="block text-sm font-medium text-text-primary mb-2">
-                Fatura aproximado/mês? *
-              </label>
-              <select
-                id="faturamento"
-                name="faturamento"
-                required
-                className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-              >
-                <option value="">Selecione...</option>
-                <option value="ate-50k">até R$50k</option>
-                <option value="50k-150k">R$50–150k</option>
-                <option value="150k-500k">R$150–500k</option>
-                <option value="acima-500k">acima de R$500k</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="problema" className="block text-sm font-medium text-text-primary mb-2">
-                Maior problema hoje: *
-              </label>
-              <select
-                id="problema"
-                name="problema"
-                required
-                className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-              >
-                <option value="">Selecione...</option>
-                <option value="equipe-sem-padrao">Equipe sem padrão</option>
-                <option value="falta-visibilidade">Falta de visibilidade do pipeline</option>
-                <option value="follow-up-inconsistente">Follow-up inconsistente do time</option>
-                <option value="cobranca-manual">Cobrança manual de aluguel</option>
-                <option value="distribuicao-leads">Distribuição de leads sem controle</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="cidade" className="block text-sm font-medium text-text-primary mb-2">
-                Cidade / UF *
-              </label>
-              <input
-                type="text"
-                id="cidade"
-                name="cidade"
-                required
-                className="w-full rounded-lg bg-surface-800 border border-surface-600 px-4 py-3 text-text-primary placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                placeholder="São Paulo / SP"
-              />
-            </div>
-
-            <div className="flex items-start gap-3">
-              <input
-                type="checkbox"
-                id="lgpd"
-                name="lgpd"
-                required
-                className="mt-1 h-4 w-4 rounded border-surface-600 bg-surface-800 text-brand-500 focus:ring-brand-500"
-              />
-              <label htmlFor="lgpd" className="text-sm text-text-secondary">
-                Concordo em receber comunicações do ConectaPay via WhatsApp.
-                Opt-out a qualquer momento. Conforme LGPD.
-              </label>
-            </div>
-
-            <button
-              type="submit"
-              className="w-full rounded-lg bg-brand-500 px-8 py-4 text-base font-semibold text-white shadow-glow-brand transition-all hover:bg-brand-400 hover:scale-105"
-            >
-              👉 Candidatar minha imobiliária ao piloto
-            </button>
-
-            <p className="text-center text-sm text-text-muted">
-              Analisamos cada candidatura individualmente. Retorno em até 48h úteis.
-            </p>
-          </form>
+              <p className="text-center text-sm text-text-muted">
+                Analisamos cada candidatura individualmente. Retorno em até 48h úteis.
+              </p>
+            </form>
+          )}
         </div>
       </section>
 

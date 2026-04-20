@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAppContext } from "@/server/app-context";
+import { getPostHogClient } from "@/lib/posthog-server";
 
 export const runtime = "nodejs";
 
@@ -48,6 +49,17 @@ export async function POST(request: Request) {
       input.provider,
       input.providerPaymentId
     );
+    const posthog = getPostHogClient();
+    posthog.capture({
+      distinctId: input.tenantId,
+      event: "payment_received",
+      properties: {
+        provider: input.provider,
+        provider_payment_id: input.providerPaymentId,
+        quote_id: intent?.quoteId ?? null,
+        tenant_id: input.tenantId,
+      },
+    });
     if (intent?.quoteId) {
       await ctx.useCases.sendPostSale.execute({
         tenantId: input.tenantId,

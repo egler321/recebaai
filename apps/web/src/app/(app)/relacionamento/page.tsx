@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { ProgressBar } from '@/components/ui/progress';
 import { containerVariants, itemVariants } from '@/lib/animations';
 import { formatDate } from '@/lib/format';
+import posthog from 'posthog-js';
 
 const campaigns = [
   {
@@ -42,7 +43,7 @@ export default function RelacionamentoPage() {
           <h1 className="text-2xl font-black">Relacionamento</h1>
           <p className="text-sm text-[var(--text-muted)] mt-0.5">Campanhas de WhatsApp e conteúdo de valor</p>
         </div>
-        <Button leftIcon={<Plus size={14} />}>Nova campanha</Button>
+        <Button leftIcon={<Plus size={14} />} onClick={() => posthog.capture('campaign_created', { channel: 'whatsapp' })}>Nova campanha</Button>
       </motion.div>
 
       {/* KPIs */}

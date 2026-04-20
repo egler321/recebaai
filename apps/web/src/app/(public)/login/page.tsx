@@ -7,6 +7,7 @@ import { Mail, Lock, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { pageVariants } from '@/lib/animations';
+import posthog from 'posthog-js';
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
@@ -17,9 +18,16 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 1200));
-    setLoading(false);
-    window.location.href = '/dashboard';
+    try {
+      await new Promise((r) => setTimeout(r, 1200));
+      posthog.identify(email, { email });
+      posthog.capture('user_logged_in', { email, method: 'email_password' });
+      window.location.href = '/dashboard';
+    } catch (err) {
+      posthog.captureException(err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

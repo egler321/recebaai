@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { ProgressBar } from '@/components/ui/progress';
 import { pageVariants, scaleInVariants } from '@/lib/animations';
+import posthog from 'posthog-js';
 
 const TOTAL_STEPS = 5;
 
@@ -29,6 +30,7 @@ export default function OnboardingPage() {
     setWhatsappStatus('connecting');
     await new Promise((r) => setTimeout(r, 2000));
     setWhatsappStatus('connected');
+    posthog.capture('onboarding_whatsapp_connected');
   };
 
   const renderStep = () => {
@@ -46,7 +48,7 @@ export default function OnboardingPage() {
               ].map((opt) => (
                 <button
                   key={opt.id}
-                  onClick={() => setBusinessType(opt.id)}
+                  onClick={() => { setBusinessType(opt.id); posthog.capture('onboarding_business_type_selected', { business_type: opt.id }); }}
                   className={`flex items-center gap-4 p-4 rounded-xl border text-left transition-all duration-150 ${
                     businessType === opt.id
                       ? 'border-brand-500 bg-brand-500/10'
@@ -83,7 +85,7 @@ export default function OnboardingPage() {
               ].map((opt) => (
                 <button
                   key={opt.id}
-                  onClick={() => setFocus(opt.id)}
+                  onClick={() => { setFocus(opt.id); posthog.capture('onboarding_focus_selected', { focus: opt.id }); }}
                   className={`flex items-center gap-4 p-4 rounded-xl border text-left transition-all ${
                     focus === opt.id
                       ? 'border-brand-500 bg-brand-500/10'
@@ -230,7 +232,7 @@ export default function OnboardingPage() {
                 <p className="text-xs text-[var(--text-muted)] mt-0.5">Nível 2: Empreendedor desbloqueado 🎖️</p>
               </div>
 
-              <Link href="/dashboard">
+              <Link href="/dashboard" onClick={() => posthog.capture('onboarding_completed', { business_type: businessType, focus, whatsapp_connected: whatsappStatus === 'connected', pix_configured: !!pixKey })}>
                 <Button size="lg" className="w-full" rightIcon={<ArrowRight size={18} />}>
                   Ir para o Dashboard
                 </Button>

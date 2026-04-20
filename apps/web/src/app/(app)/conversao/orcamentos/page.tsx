@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { containerVariants, itemVariants } from '@/lib/animations';
 import { formatCurrency, formatDate } from '@/lib/format';
+import posthog from 'posthog-js';
 
 const quotes = [
   { id: 'ORC-001', client: 'João Alves', service: 'Design de logo', value: 2500, status: 'sent', date: new Date(Date.now() - 2 * 86400000), followUp: new Date(Date.now() + 86400000) },
@@ -91,7 +92,7 @@ export default function OrcamentosPage() {
                         <button className="p-1.5 rounded-lg hover:bg-surface-600 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors" title="Visualizar">
                           <Eye size={14} />
                         </button>
-                        <button className="p-1.5 rounded-lg hover:bg-surface-600 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors" title="Enviar WhatsApp">
+                        <button className="p-1.5 rounded-lg hover:bg-surface-600 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors" title="Enviar WhatsApp" onClick={() => posthog.capture('quote_whatsapp_sent', { quote_id: q.id, client: q.client, value: q.value, status: q.status })}>
                           <Send size={14} />
                         </button>
                         <button className="p-1.5 rounded-lg hover:bg-surface-600 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors" title="Ver documento">

@@ -1,6 +1,7 @@
 import { tryParseEvolutionInbound } from "@recebeai/infrastructure";
 import { NextResponse } from "next/server";
 import { getAppContext } from "@/server/app-context";
+import { getPostHogClient } from "@/lib/posthog-server";
 
 export const runtime = "nodejs";
 
@@ -70,6 +71,18 @@ export async function POST(request: Request) {
     messageId: parsed.messageId,
     textBody: parsed.textBody,
     fromMe: parsed.fromMe,
+  });
+
+  const posthog = getPostHogClient();
+  posthog.capture({
+    distinctId: tenantId,
+    event: "whatsapp_message_received",
+    properties: {
+      instance_name: parsed.instanceName,
+      from_me: parsed.fromMe,
+      has_text: Boolean(parsed.textBody),
+      tenant_id: tenantId,
+    },
   });
 
   return NextResponse.json({ ok: true });
