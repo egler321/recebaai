@@ -1,17 +1,15 @@
-# ConectaPay App - Documentação
+# Documentação do ConectaPay (App)
 
-Repositório da aplicação ConectaPay.
+Este repositório contém a implementação da aplicação **ConectaPay**.
 
 **Stack:** Next.js 15 · React 19 · Tailwind CSS v4 · TypeScript
+**Repositório de Documentação:** [conectapay_docs](../conectapay_docs)
 
-## Arquivos Principais
+## 📁 Visão Geral
 
-- `AGENTS.md` - Agent Synkra AIOX
-- `agent/` - Workflows e agentes
+O ConectaPay é um sistema de processamento de pagamentos desenvolvido para [inserir descrição]?feature=docs-embed&pos=docs&lineno=1&line=23#feature.
 
-**Documentação:**
-Ver [conectapay_docs](../conectapay_docs) para documentação completa do sistema.
+## 📚 Seções da Documentação
 
----
+Para documentação técnica detalhada (arquitetura, APIs, etc.) e guias de design, consulte o [repositório oficial](../conectapay_docs).
 
-**Tags:** #conectapay #app #frontend
