@@ -52,17 +52,17 @@ export default function ClinicasLandingPage() {
               'Controle de pacotes em caderneta ou planilha que ninguém atualiza direito',
             ].map((item, i) => (
               <li key={i} className="flex items-start gap-3 text-text-secondary">
-                <span className="text-danger-400 mt-1">▪</span>
-                <span>{item}</span>
+                <span className="text-danger-400">▪</span>
+                <p className='text-lg'>{item}</p>
               </li>
             ))}
           </ul>
-          <div className="mt-8 rounded-lg bg-surface-800 p-6 border border-surface-700">
+          <div className="mt-8 rounded-lg bg-surface-800 p-6 border border-surface-700 text-center">
             <p className="text-lg font-semibold text-text-primary">
-              Se você balançou a cabeça concordando com 2 ou mais:
+              Se você balançou a cabeça concordando com 2 ou mais...
             </p>
-            <p className="mt-2 text-xl font-bold text-danger-400">
-              você está perdendo dinheiro que já era seu.
+            <p className="mt-2 text-2xl font-bold text-danger-400">
+              Você está perdendo dinheiro que já era seu.
             </p>
           </div>
         </div>
