@@ -7,7 +7,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const monorepoRoot = path.join(__dirname, "..", "..");
 
 const nextConfig: NextConfig = {
-  envDir: __dirname,
   transpilePackages: [
     "@recebeai/domain",
     "@recebeai/application",
