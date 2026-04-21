@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard, Users, FileText, MessageCircle,
   RefreshCw, Settings2, BarChart3, X, Receipt,
-  Zap, Clock, User, ChevronRight,
+  Zap, Clock, User, ChevronRight, Target,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { ProgressBar } from '@/components/ui/progress';
@@ -26,6 +26,7 @@ const navGroups = [
       { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { href: '/clientes', label: 'Clientes', icon: Users },
       { href: '/conversao/orcamentos', label: 'Orçamentos', icon: FileText },
+      { href: '/leads', label: 'Leads LP', icon: Target },
     ] as NavItem[],
   },
   {
