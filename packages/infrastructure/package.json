@@ -10,8 +10,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@recebeai/application": "*",
-    "@recebeai/domain": "*",
+    "@recebeai/application": "file:../application",
+    "@recebeai/domain": "file:../domain",
     "@supabase/supabase-js": "2.104.0"
   },
   "devDependencies": {

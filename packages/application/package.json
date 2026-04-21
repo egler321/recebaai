@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@recebeai/domain": "*"
+    "@recebeai/domain": "file:../domain"
   },
   "devDependencies": {
     "typescript": "^5"
