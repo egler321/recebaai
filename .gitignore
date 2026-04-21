@@ -31,3 +31,4 @@ Thumbs.db
 # Supabase CLI (estado local; detalhes em supabase/.gitignore)
 supabase/.branches/
 supabase/.temp/
+.vercel

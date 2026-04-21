@@ -12,7 +12,7 @@
   "dependencies": {
     "@recebeai/application": "*",
     "@recebeai/domain": "*",
-    "@supabase/supabase-js": "^2.49.1"
+    "@supabase/supabase-js": "2.104.0"
   },
   "devDependencies": {
     "typescript": "^5"
