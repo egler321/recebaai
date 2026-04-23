@@ -10,7 +10,7 @@ import { containerVariants, itemVariants } from '@/lib/animations';
 
 type Lead = {
   id: string;
-  tipo_lp: 'imobiliarias' | 'clinicas';
+  tipo_lp: 'imobiliarias' | 'clinicas' | 'barbearias';
   nome: string;
   whatsapp: string;
   dados: Record<string, unknown>;
@@ -22,7 +22,7 @@ type Lead = {
 
 export default function LeadsPage() {
   const [search, setSearch] = useState('');
-  const [tipoFilter, setTipoFilter] = useState<'all' | 'imobiliarias' | 'clinicas'>('all');
+  const [tipoFilter, setTipoFilter] = useState<'all' | 'imobiliarias' | 'clinicas' | 'barbearias'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | Lead['status']>('all');
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,6 +70,18 @@ export default function LeadsPage() {
     return `https://wa.me/55${clean}`;
   };
 
+  const tipoLpLabel = (tipo: Lead['tipo_lp']) => {
+    if (tipo === 'imobiliarias') return 'Imobiliárias';
+    if (tipo === 'barbearias') return 'Barbearias';
+    return 'Clínicas';
+  };
+
+  const tipoLpBadgeVariant = (tipo: Lead['tipo_lp']) => {
+    if (tipo === 'imobiliarias') return 'brand' as const;
+    if (tipo === 'barbearias') return 'success' as const;
+    return 'default' as const;
+  };
+
   return (
     <motion.div variants={containerVariants} initial="initial" animate="animate" className="space-y-6">
       <motion.div variants={itemVariants} className="flex items-start justify-between gap-4 flex-wrap">
@@ -99,6 +111,7 @@ export default function LeadsPage() {
           <option value="all">Todas as LPs</option>
           <option value="imobiliarias">Imobiliárias</option>
           <option value="clinicas">Clínicas</option>
+          <option value="barbearias">Barbearias</option>
         </select>
         <select
           value={statusFilter}
@@ -140,8 +153,8 @@ export default function LeadsPage() {
                       <p className="font-semibold text-[var(--text-primary)] truncate">
                         {lead.nome}
                       </p>
-                      <Badge variant={lead.tipo_lp === 'imobiliarias' ? 'brand' : 'default'} size="sm">
-                        {lead.tipo_lp === 'imobiliarias' ? 'Imobiliárias' : 'Clínicas'}
+                      <Badge variant={tipoLpBadgeVariant(lead.tipo_lp)} size="sm">
+                        {tipoLpLabel(lead.tipo_lp)}
                       </Badge>
                     </div>
                     <p className="text-sm text-[var(--text-muted)]">
