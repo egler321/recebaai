@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 
@@ -24,8 +24,13 @@ export const metadata: Metadata = {
     'Automatize orçamentos, cobranças via Pix, follow-ups no WhatsApp e emissão de notas fiscais. Tudo em um lugar para MEI e PME.',
   keywords: ['MEI', 'PME', 'automação', 'WhatsApp', 'Pix', 'nota fiscal', 'cobrança'],
   authors: [{ name: 'RecebeAI' }],
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
   themeColor: '#09090f',
-  viewport: 'width=device-width, initial-scale=1, maximum-scale=1',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
